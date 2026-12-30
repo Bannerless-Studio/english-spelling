@@ -851,8 +851,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
           </div>
         </div>
         <div class="btn-stack">
-          <button class="primary-btn" onclick="window.__startStage(${round.stage})">Play again</button>
-          ${round.stage < STAGES.length ? `<button class="secondary-btn" onclick="window.__startStage(${nextSt})">Try next stage →</button>` : ''}
+          ${round.stage < STAGES.length
+            ? `<button class="primary-btn" onclick="window.__startStage(${nextSt})">Try next stage →</button>
+          <button class="secondary-btn" onclick="window.__startStage(${round.stage})">Play again</button>`
+            : `<button class="primary-btn" onclick="window.__startStage(${round.stage})">Play again</button>`}
           <button class="secondary-btn" onclick="window.__goHome()">All stages</button>
         </div>
       </div>
