@@ -1,4 +1,4 @@
-const CACHE = 'english-spelling-v2';
+const CACHE = 'english-spelling-v3';
 const ASSETS = [
   './',
   './index.html',

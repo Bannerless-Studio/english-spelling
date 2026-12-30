@@ -112,7 +112,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent-dark);
 }
-.stage-count{font-size:13px;font-weight:700;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums}
+.stage-count{font-size:13px;font-weight:700;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums;text-align:right;line-height:1.25}
+.stage-count small{display:block;font-size:11px;font-weight:600;color:var(--accent)}
 
 /* Play Screen */
 .play-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -262,6 +263,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;
   background:var(--accent);color:#fff;font-size:12px;display:grid;place-items:center;
 }
+.wcard-badge.part{background:var(--amber-bg);color:var(--amber);border:1px solid #f0cfa0;font-weight:700;font-size:11px}
 .wcard-ic{font-size:36px;line-height:1.1}
 .wcard-word{font-size:22px;font-weight:700;letter-spacing:0.01em}
 .wcard-parts{font-size:12px;color:var(--muted);letter-spacing:0.06em}
@@ -272,8 +274,9 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .parent-stat .lbl{font-size:13px;color:var(--muted);margin-top:2px}
 .mastery-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border)}
 .mastery-row:last-child{border-bottom:none}
-.bar-track{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:6px}
-.bar-fill{height:100%;background:var(--accent);border-radius:999px}
+.bar-track{position:relative;height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:6px}
+.bar-fill-soft{position:absolute;top:0;left:0;bottom:0;background:rgba(13,138,95,0.28);border-radius:999px}
+.bar-fill{position:relative;height:100%;background:var(--accent);border-radius:999px}
 .weak-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .weak-chip{
   padding:7px 12px;border-radius:10px;background:var(--amber-bg);color:var(--amber);
@@ -502,7 +505,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   function stageMastery(stageId) {
     const list = WORDS.filter(w => w.s === stageId);
     const mastered = list.filter(w => isWordMastered(w.id)).length;
-    return { total: list.length, mastered };
+    const started = list.filter(w => wordCleanHits(w.id) >= 1 && !isWordMastered(w.id)).length;
+    return { total: list.length, mastered, started };
   }
 
   function recommendedStage() {
@@ -535,10 +539,18 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     }
 
     const pool = WORDS.filter(w => w.s === stageId && !seenIds.has(w.id));
-    const unseen = shuffle(pool.filter(w => wordCleanHits(w.id) === 0));
+    const relearning = shuffle(pool.filter(w => wordCleanHits(w.id) >= 2 && !isWordMastered(w.id)));
     const confirming = shuffle(pool.filter(w => wordCleanHits(w.id) === 1 && !isWordMastered(w.id)));
+    const unseen = shuffle(pool.filter(w => wordCleanHits(w.id) === 0));
     const mastered = shuffle(pool.filter(w => isWordMastered(w.id)));
-    for (const w of [...unseen, ...confirming, ...mastered]) {
+    for (const w of [
+      ...relearning.slice(0, 2),
+      ...confirming.slice(0, 3),
+      ...unseen,
+      ...relearning.slice(2),
+      ...confirming.slice(3),
+      ...mastered
+    ]) {
       if (chosen.length >= 6) break;
       chosen.push(w); seenIds.add(w.id);
     }
@@ -745,7 +757,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
             <div class="stage-title">${st.title} ${isRec ? '<span class="stage-pill">Next</span>' : ''}</div>
             <div class="stage-sub">${st.sub}</div>
           </div>
-          <div class="stage-count">${m.mastered}/${m.total}</div>
+          <div class="stage-count">${m.mastered}/${m.total}${m.started ? `<small>+${m.started} started</small>` : ''}</div>
         </button>`;
     }).join('');
 
@@ -874,9 +886,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
       <div class="word-grid">
         ${list.map(w => {
           const mastered = isWordMastered(w.id);
+          const started = !mastered && wordCleanHits(w.id) >= 1;
           return `
             <button class="wcard ${mastered ? 'mastered' : ''}" onclick="window.__playWord('${w.id}','${w.w}')">
-              ${mastered ? '<span class="wcard-badge">✓</span>' : ''}
+              ${mastered ? '<span class="wcard-badge">✓</span>' : started ? '<span class="wcard-badge part">½</span>' : ''}
               <span class="wcard-ic">${w.ic}</span>
               <span class="wcard-word">${w.w}</span>
               <span class="wcard-parts">${[...w.w].join(' · ')}</span>
@@ -894,14 +907,15 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     const rows = STAGES.map(st => {
       const m = stageMastery(st.id);
       const pct = Math.round((m.mastered / m.total) * 100);
+      const softPct = Math.round(((m.mastered + m.started) / m.total) * 100);
       return `
         <div class="mastery-row">
           <div style="flex:1">
             <div style="display:flex;justify-content:space-between;font-weight:600;font-size:14px">
               <span>${st.id}. ${st.title}</span>
-              <span style="color:var(--muted)">${m.mastered}/${m.total}</span>
+              <span style="color:var(--muted)">${m.mastered}/${m.total}${m.started ? ` (+${m.started})` : ''}</span>
             </div>
-            <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <div class="bar-track"><div class="bar-fill-soft" style="width:${softPct}%"></div><div class="bar-fill" style="width:${pct}%"></div></div>
           </div>
           <button class="secondary-btn" style="min-height:36px;padding:6px 12px;font-size:13px" onclick="window.__startStage(${st.id})">Play</button>
         </div>`;
